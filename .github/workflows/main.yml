@@ -63,7 +63,7 @@ jobs:
         run: |
           mkdir -p build
           godot --headless --editor --path . --quit
-          godot --headless --path . --export-debug "Android" build/ranandeh-tehran.apk
+          godot --verbose --headless --path . --export-debug "Android" build/ranandeh-tehran.apk
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
