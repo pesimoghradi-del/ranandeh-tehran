@@ -13,6 +13,7 @@ var delivery_z := -180.0
 var delivered := false
 
 const MAX_SPEED := 24.0
+const CAR_MODEL_PATH := "res://pride_151_pickup.glb"
 
 func _ready() -> void:
     _make_world()
@@ -38,6 +39,7 @@ func _make_world() -> void:
     var env_node := WorldEnvironment.new()
     var env := Environment.new()
     env.background_mode = Environment.BG_SKY
+
     var sky := Sky.new()
     sky.sky_material = ProceduralSkyMaterial.new()
     env.sky = sky
@@ -81,6 +83,7 @@ func _make_building(x: float, z: float, h: float, color: Color) -> void:
     var b := Node3D.new()
     b.position = Vector3(x, 0, z)
     add_child(b)
+
     _box(b, Vector3(0, h / 2.0, 0), Vector3(9, h, 12), color)
     _box(b, Vector3(0, h + 0.12, 0), Vector3(9.3, 0.24, 12.3), Color(0.30, 0.31, 0.32))
 
@@ -92,6 +95,7 @@ func _make_tree(x: float, z: float) -> void:
     var t := Node3D.new()
     t.position = Vector3(x, 0, z)
     add_child(t)
+
     _box(t, Vector3(0, 1, 0), Vector3(0.25, 2, 0.25), Color(0.28, 0.17, 0.09))
 
     var crown := MeshInstance3D.new()
@@ -119,6 +123,28 @@ func _make_car() -> void:
     car = Node3D.new()
     add_child(car)
 
+    var model_scene = load(CAR_MODEL_PATH)
+
+    if model_scene is PackedScene:
+        var model := model_scene.instantiate() as Node3D
+        if model != null:
+            car.add_child(model)
+            model.position = Vector3(0, -0.08, 0)
+            model.scale = Vector3.ONE
+        else:
+            _make_fallback_car()
+    else:
+        push_warning("Pride model could not be loaded. Using fallback car.")
+        _make_fallback_car()
+
+    var camera := Camera3D.new()
+    camera.position = Vector3(0, 5.5, 10.5)
+    camera.fov = 70
+    car.add_child(camera)
+    camera.look_at(Vector3(0, 0.8, -12), Vector3.UP)
+    camera.current = true
+
+func _make_fallback_car() -> void:
     _box(car, Vector3(0, 0.68, 0), Vector3(1.95, 0.45, 4.1), Color(0.86, 0.87, 0.88))
     _box(car, Vector3(0, 1.32, -0.78), Vector3(1.82, 1.0, 1.75), Color(0.84, 0.87, 0.89))
     _box(car, Vector3(0, 1.40, 0.95), Vector3(1.82, 0.18, 1.7), Color(0.70, 0.72, 0.74))
@@ -135,16 +161,10 @@ func _make_car() -> void:
         for z in [-1.35, 1.35]:
             _wheel(car, x, z)
 
-    var camera := Camera3D.new()
-    camera.position = Vector3(0, 5.5, 10.5)
-    camera.fov = 70
-    car.add_child(camera)
-    camera.look_at(Vector3(0, 0.8, -12), Vector3.UP)
-    camera.current = true
-
 func _make_ui() -> void:
     var layer := CanvasLayer.new()
     add_child(layer)
+
     var root := Control.new()
     root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     layer.add_child(root)
@@ -166,6 +186,7 @@ func _make_ui() -> void:
     _button(root, "گاز", Vector2(-110, -100), false, "gas")
     _button(root, "ترمز", Vector2(-205, -100), false, "brake")
     _button(root, "تحویل بار", Vector2(-145, -175), false, "deliver")
+
     _update_hud()
 
 func _button(root: Control, caption: String, offset: Vector2, left_side: bool, action: String) -> void:
@@ -221,8 +242,10 @@ func _process(delta: float) -> void:
         speed = move_toward(speed, 0.0, 22.0 * delta)
 
     var steer := 0.0
+
     if left_pressed:
         steer -= 1.0
+
     if right_pressed:
         steer += 1.0
 
@@ -233,3 +256,4 @@ func _process(delta: float) -> void:
         hud.text = "به مقصد رسیدی! دکمه تحویل بار را بزن"
     else:
         _update_hud()
+
