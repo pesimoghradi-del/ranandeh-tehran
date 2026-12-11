@@ -15,16 +15,26 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Build APK
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Setup Godot
         uses: chickensoft-games/setup-godot@v2
         with:
           version: 4.4.1
           use-dotnet: false
           include-templates: true
-      - name: Export Android
+
+      - name: Build APK
         run: |
           mkdir -p build
-          godot --headless --path . --editor --quit
+          godot --headless --editor --path . --quit
           godot --headless --path . --export-debug "Android" build/ranandeh-tehran.apk
 
       - name: Upload APK
