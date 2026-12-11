@@ -12,23 +12,22 @@ var right_pressed := false
 var delivery_z := -180.0
 var delivered := false
 var car_model_loaded := false
+var cameras: Array[Camera3D] = []
+var camera_index := 0
 
 const MAX_SPEED := 24.0
 const CAR_MODEL_PATH := "res://pride_151_pickup.glb"
-
 
 func _ready() -> void:
     _make_world()
     _make_car()
     _make_ui()
 
-
 func _mat(color: Color) -> StandardMaterial3D:
     var m := StandardMaterial3D.new()
     m.albedo_color = color
     m.roughness = 0.82
     return m
-
 
 func _box(parent: Node3D, pos: Vector3, size: Vector3, color: Color) -> void:
     var n := MeshInstance3D.new()
@@ -39,19 +38,20 @@ func _box(parent: Node3D, pos: Vector3, size: Vector3, color: Color) -> void:
     n.material_override = _mat(color)
     parent.add_child(n)
 
-
 func _make_world() -> void:
     var env_node := WorldEnvironment.new()
     var env := Environment.new()
     env.background_mode = Environment.BG_SKY
-
     var sky := Sky.new()
     sky.sky_material = ProceduralSkyMaterial.new()
     env.sky = sky
-
     env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
     env.ambient_light_color = Color(0.72, 0.74, 0.78)
-    env.ambient_light_energy = 0.9
+    env.ambient_light_energy = 1.0
+    env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+    env.fog_enabled = true
+    env.fog_light_color = Color(0.58, 0.64, 0.70)
+    env.fog_density = 0.0018
     env_node.environment = env
     add_child(env_node)
 
@@ -64,6 +64,10 @@ func _make_world() -> void:
     _box(self, Vector3(0, -0.3, -95), Vector3(18, 0.5, 310), Color(0.19, 0.20, 0.21))
     _box(self, Vector3(-10, -0.1, -95), Vector3(2, 0.3, 310), Color(0.55, 0.52, 0.45))
     _box(self, Vector3(10, -0.1, -95), Vector3(2, 0.3, 310), Color(0.55, 0.52, 0.45))
+
+    _box(self, Vector3(-9.05, 0.08, -95), Vector3(0.16, 0.16, 310), Color(0.72, 0.69, 0.61))
+    _box(self, Vector3(9.05, 0.08, -95), Vector3(0.16, 0.16, 310), Color(0.72, 0.69, 0.61))
+    _box(self, Vector3(0, -0.015, -95), Vector3(0.10, 0.025, 310), Color(0.30, 0.31, 0.32))
 
     for z in range(10, -250, -12):
         _box(self, Vector3(-4.5, 0.0, z), Vector3(0.14, 0.04, 5.5), Color(0.95, 0.91, 0.78))
@@ -80,10 +84,8 @@ func _make_world() -> void:
     for i in range(13):
         var z := 8.0 - float(i) * 20.0
         var h := 9.0 + float((i * 7) % 5) * 2.0
-
         _make_building(-16.0, z, h, colors[i % colors.size()], i)
         _make_building(16.0, z - 7.0, h + 2.0, colors[(i + 2) % colors.size()], i + 1)
-
         _make_tree(-10.2, z - 9.0)
         _make_tree(10.2, z - 1.0)
 
@@ -92,7 +94,6 @@ func _make_world() -> void:
             _make_streetlight(8.8, z - 12.0)
 
     _box(self, Vector3(0, 0.06, delivery_z), Vector3(8, 0.08, 1.2), Color(0.12, 0.65, 0.25))
-
 
 func _make_building(x: float, z: float, h: float, color: Color, style: int) -> void:
     var b := Node3D.new()
@@ -131,6 +132,19 @@ func _make_building(x: float, z: float, h: float, color: Color, style: int) -> v
         for side_z in [-5.0, 0.0, 5.0]:
             _box(b, Vector3(-signf(x) * 2.5, 1.0 + float(row) * 2.45, side_z), Vector3(1.3, 1.1, 0.08), glass)
 
+    for row in range(1, floors):
+        if (style + row) % 2 == 0:
+            var balcony_y := 1.0 + float(row) * 2.45 - 0.35
+
+            for balcony_z in [-3.8, 3.8]:
+                _box(b, Vector3(facade_x * 1.04, balcony_y, balcony_z), Vector3(0.85, 0.12, 2.2), trim)
+                _box(b, Vector3(facade_x * 1.08, balcony_y + 0.48, balcony_z - 1.0), Vector3(0.06, 0.85, 0.06), Color(0.24, 0.25, 0.25))
+                _box(b, Vector3(facade_x * 1.08, balcony_y + 0.48, balcony_z + 1.0), Vector3(0.06, 0.85, 0.06), Color(0.24, 0.25, 0.25))
+                _box(b, Vector3(facade_x * 1.08, balcony_y + 0.88, balcony_z), Vector3(0.06, 0.07, 2.05), Color(0.24, 0.25, 0.25))
+
+    _box(b, Vector3(facade_x * 1.04, 1.0, -0.75), Vector3(0.13, 1.95, 1.05), Color(0.10, 0.16, 0.19))
+    _box(b, Vector3(facade_x * 1.06, 2.18, 0.0), Vector3(0.16, 0.48, 3.6), Color(0.16, 0.28, 0.34))
+    _box(b, Vector3(facade_x * 1.08, 2.48, 0.0), Vector3(0.20, 0.10, 3.8), Color(0.90, 0.72, 0.36))
 
 func _make_tree(x: float, z: float) -> void:
     var t := Node3D.new()
@@ -148,7 +162,6 @@ func _make_tree(x: float, z: float) -> void:
     crown.material_override = _mat(Color(0.12, 0.31, 0.15))
     t.add_child(crown)
 
-
 func _make_streetlight(x: float, z: float) -> void:
     var lamp := Node3D.new()
     lamp.position = Vector3(x, 0, z)
@@ -157,7 +170,6 @@ func _make_streetlight(x: float, z: float) -> void:
     _box(lamp, Vector3(0, 2.6, 0), Vector3(0.12, 5.2, 0.12), Color(0.20, 0.21, 0.22))
     _box(lamp, Vector3(-signf(x) * 0.45, 5.15, 0), Vector3(0.95, 0.12, 0.18), Color(0.20, 0.21, 0.22))
     _box(lamp, Vector3(-signf(x) * 0.85, 5.0, 0), Vector3(0.42, 0.22, 0.45), Color(0.94, 0.86, 0.62))
-
 
 func _make_car() -> void:
     car = Node3D.new()
@@ -176,21 +188,46 @@ func _make_car() -> void:
             model_node.position = Vector3.ZERO
             model_node.rotation_degrees = Vector3.ZERO
 
-        model_holder.position = Vector3.ZERO
+        model_holder.position = Vector3(0.0, -0.08, 0.0)
         model_holder.scale = Vector3.ONE
         car_model_loaded = true
         print("Pride GLB loaded successfully: ", CAR_MODEL_PATH)
     else:
-        push_error("Could not load Pride GLB at " + CAR_MODEL_PATH + ". Resource: " + str(model_resource))
+        push_error("Could not load Pride GLB at " + CAR_MODEL_PATH)
         _make_fallback_car()
 
-    var camera := Camera3D.new()
-    camera.position = Vector3(0, 5.5, 10.5)
-    camera.fov = 70
-    car.add_child(camera)
-    camera.look_at(Vector3(0, 0.8, -12), Vector3.UP)
-    camera.current = true
+    var chase := Camera3D.new()
+    chase.position = Vector3(0, 4.2, 8.8)
+    chase.fov = 64
+    chase.near = 0.05
+    chase.far = 450.0
+    car.add_child(chase)
+    chase.look_at(Vector3(0, 1.0, -8.0), Vector3.UP)
+    cameras.append(chase)
 
+    var front := Camera3D.new()
+    front.position = Vector3(0, 2.5, -5.0)
+    front.fov = 72
+    car.add_child(front)
+    front.look_at(Vector3(0, 1.0, 1.0), Vector3.UP)
+    cameras.append(front)
+
+    var cabin := Camera3D.new()
+    cabin.position = Vector3(0, 1.25, -0.35)
+    cabin.fov = 82
+    car.add_child(cabin)
+    cabin.look_at(Vector3(0, 1.25, -18.0), Vector3.UP)
+    cameras.append(cabin)
+
+    camera_index = 0
+    cameras[camera_index].make_current()
+
+func _switch_camera() -> void:
+    if cameras.is_empty():
+        return
+
+    camera_index = (camera_index + 1) % cameras.size()
+    cameras[camera_index].make_current()
 
 func _make_fallback_car() -> void:
     _box(car, Vector3(0, 0.68, 0), Vector3(1.95, 0.45, 4.1), Color(0.86, 0.87, 0.88))
@@ -204,7 +241,6 @@ func _make_fallback_car() -> void:
     _box(car, Vector3(0.72, 1.45, -1.72), Vector3(0.22, 0.15, 0.08), Color(1.0, 0.93, 0.72))
     _box(car, Vector3(-0.72, 0.82, 2.06), Vector3(0.25, 0.18, 0.08), Color(0.75, 0.06, 0.04))
     _box(car, Vector3(0.72, 0.82, 2.06), Vector3(0.25, 0.18, 0.08), Color(0.75, 0.06, 0.04))
-
 
 func _make_ui() -> void:
     var layer := CanvasLayer.new()
@@ -231,9 +267,9 @@ func _make_ui() -> void:
     _button(root, "گاز", Vector2(-110, -100), false, "gas")
     _button(root, "ترمز", Vector2(-205, -100), false, "brake")
     _button(root, "تحویل بار", Vector2(-145, -175), false, "deliver")
+    _button(root, "تغییر نما", Vector2(-245, -175), false, "camera")
 
     _update_hud()
-
 
 func _button(root: Control, caption: String, offset: Vector2, left_side: bool, action: String) -> void:
     var b := Button.new()
@@ -263,7 +299,8 @@ func _button(root: Control, caption: String, offset: Vector2, left_side: bool, a
         b.button_up.connect(func(): right_pressed = false)
     elif action == "deliver":
         b.pressed.connect(_deliver)
-
+    elif action == "camera":
+        b.pressed.connect(_switch_camera)
 
 func _deliver() -> void:
     if delivered:
@@ -276,11 +313,9 @@ func _deliver() -> void:
     else:
         hud.text = "هنوز به محل تحویل نرسیدی!"
 
-
 func _update_hud() -> void:
     var model_text := "مدل وانت: بارگذاری شد" if car_model_loaded else "مدل وانت: جایگزین آزمایشی"
     hud.text = "%s | پول: %d | سرعت: %d" % [model_text, money, int(speed * 3.6)]
-
 
 func _process(delta: float) -> void:
     if accelerating:
@@ -309,5 +344,5 @@ func _process(delta: float) -> void:
 
 
     
-        
-        
+    
+
